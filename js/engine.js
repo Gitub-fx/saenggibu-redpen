@@ -148,7 +148,9 @@ export function createChecker(rules, orgs) {
     const endRe = new RegExp(ai.비명사형종결.정규식, 'u');
     for (const s of sentences(text)) {
       if (endRe.test(s.text)) {
-        add({ start: s.start, end: s.end, match: s.text, ruleId: 'ai-ending', 항목: '명사형이 아닌 종결', 심각도: ai.비명사형종결.심각도, 메시지: ai.비명사형종결.설명, 근거: ai.비명사형종결.근거 });
+        // 문장 전체가 아니라 마지막 어절에만 표시 (문장 안의 다른 표시를 덮지 않도록)
+        const cut = Math.max(s.text.lastIndexOf(' '), s.text.lastIndexOf('\n')) + 1;
+        add({ start: s.start + cut, end: s.end, match: s.text.slice(cut), ruleId: 'ai-ending', 항목: '명사형이 아닌 종결', 심각도: ai.비명사형종결.심각도, 메시지: ai.비명사형종결.설명, 근거: ai.비명사형종결.근거 });
       }
     }
 

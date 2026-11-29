@@ -101,6 +101,10 @@ expect('초등 5학년 임원: 학년말 확인', ids(r).includes('officer-term-
 r = check('학급 반장(2026.03.02.-2027.01.08.)으로 활동함.', { level: '초등학교', area: '창체_자율자치', grade: 6 });
 expect('초등 6학년(마지막 학년)은 졸업일까지', !ids(r).includes('officer-term-end'), ids(r));
 
+r = check('위 학생은 교내 토론대회에서 사회를 맡아 진행하였다.', { area: '행특' });
+const end = r.findings.find((f) => f.ruleId === 'ai-ending');
+expect('명사형 종결 표시는 마지막 어절만', end && end.match === '진행하였다.', JSON.stringify(end));
+
 // 유사도
 const a = '실험 보고서를 작성하며 변인 통제의 중요성을 이해하고 결과를 그래프로 정리하여 발표함.';
 const b = '실험 보고서를 작성하며 변인 통제의 중요성을 이해하고 결과를 표로 정리하여 발표함.';
