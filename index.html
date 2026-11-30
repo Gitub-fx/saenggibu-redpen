@@ -49,6 +49,7 @@
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-file" aria-selected="true" aria-controls="filecheck">파일 점검</button>
         <button role="tab" id="tab-text" aria-selected="false" aria-controls="checker">문장 점검</button>
+        <button role="tab" id="tab-guide" aria-selected="false" aria-controls="guide">기재요령 찾아보기</button>
       </div>
 
       <div class="panel" id="filecheck" role="tabpanel" aria-labelledby="tab-file">
@@ -87,6 +88,18 @@
         </div>
         <p class="note" id="spellerNote">맞춤법은 바른한글(구 부산대 맞춤법·문법 검사기)에서 검사합니다. 버튼을 누르면 문장이 복사되고 바른한글이 새 창으로 열립니다. 외부 사이트이므로 학생 이름 등 개인정보는 지우고 붙여넣으세요.</p>
         <div class="result" id="result" aria-live="polite"></div>
+      </div>
+
+      <div class="panel" id="guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
+        <form class="opts guide-form" id="guideForm">
+          <label>학교급 <select id="guideLevel"><option>고등학교</option><option>중학교</option><option>초등학교</option></select></label>
+          <label>영역 <select id="guideArea"><option value="">전체</option><option>공통</option><option>인적·학적사항</option><option>출결상황</option><option>수상경력</option><option>자격증</option><option>학교폭력 조치상황</option><option>창의적 체험활동</option><option>일상생활 활동</option><option>교과학습발달상황</option><option>자유학기활동</option><option>독서활동</option><option>행동특성 및 종합의견</option><option>기타사항</option><option>보존·정정·제공</option><option>참고자료</option></select></label>
+          <label class="grow">찾을 말 <input id="guideQuery" type="search" placeholder="예: 임원 재임기간, 공인어학시험, 봉사활동 실적"></label>
+          <button class="primary" type="submit">찾기</button>
+        </form>
+        <p class="note">2026 학교생활기록부 기재요령(초·중·고)을 항목별로 나눈 자료에서 찾습니다. 점검 결과의 메모에서 '기재요령에서 찾기'를 누르면 해당 내용이 바로 열립니다.</p>
+        <div class="suggest" id="guideSuggest"></div>
+        <div class="result" id="guideResult" aria-live="polite"></div>
       </div>
     </section>
 

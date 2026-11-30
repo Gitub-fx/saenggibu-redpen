@@ -3,6 +3,7 @@ import { createChecker, neisBytes, similarity } from './engine.js';
 import { readFile, ReadError } from './reader.js';
 import { analyzeDocument } from './analyze.js';
 import { esc, unitRow, unitsSheet, tally } from './render.js';
+import { loadGuide, searchGuide, terms } from './guide.js';
 
 const $ = (id) => document.getElementById(id);
 let checker;
@@ -147,6 +148,56 @@ tabs.forEach((t, i) => {
     const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     selectTab(next); next.focus();
   });
+});
+
+// ---- 기재요령 찾아보기 ----
+const guideOut = $('guideResult');
+const SUGGEST = ['대회', '공인어학시험', '임원 재임기간', '기타결석 사유', '봉사활동 실적', '최대 글자수', '명사형', '기관명 교육관련기관'];
+$('guideSuggest').innerHTML = '<span>자주 찾는 말</span>' + SUGGEST.map((q) => `<button type="button" class="ghost small" data-q="${esc(q)}">${esc(q)}</button>`).join('');
+$('guideSuggest').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) { $('guideQuery').value = b.dataset.q; runGuide(); } });
+
+function markTerms(text, ts) {
+  let html = esc(text);
+  for (const t of ts) {
+    const re = new RegExp(t.split('').map((c) => esc(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s·ㆍ･]*'), 'g');
+    html = html.replace(re, (m) => `<mark class="find">${m}</mark>`);
+  }
+  return html;
+}
+
+async function runGuide() {
+  const q = $('guideQuery').value.trim();
+  if (!q) { guideOut.innerHTML = '<p class="note">찾을 말을 입력하거나 자주 찾는 말을 눌러 보세요.</p>'; return; }
+  guideOut.innerHTML = '<p class="note">찾는 중…</p>';
+  let guide;
+  try { guide = await loadGuide($('guideLevel').value); }
+  catch (e) { guideOut.innerHTML = '<p class="bad">기재요령 자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 찾아 주세요.</p>'; return; }
+  const area = $('guideArea').value;
+  const found = searchGuide(guide, q, { area });
+  const ts = terms(q);
+  if (!found.length) {
+    guideOut.innerHTML = `<p class="note">“${esc(q)}”이(가) 들어간 내용을 찾지 못했습니다.${area ? ' 영역을 ‘전체’로 바꾸거나' : ''} 더 짧은 말로 찾아보세요.</p>`;
+    return;
+  }
+  guideOut.innerHTML = `<p class="meta">${esc(guide.source)}에서 ${found.length}곳</p><ol class="guide-list">` + found.map((x) => `
+    <li><details><summary><b>${markTerms(x.title, ts)}</b><span class="where">${esc(x.area)}, ${esc(x.doc)}</span><span class="snip serif">${markTerms(x.snippet, ts)}</span></summary>
+    <div class="full serif">${markTerms(x.text, ts)}</div></details></li>`).join('') + '</ol>';
+}
+$('guideForm').addEventListener('submit', (e) => { e.preventDefault(); runGuide(); });
+$('guideLevel').addEventListener('change', () => { if ($('guideQuery').value.trim()) runGuide(); });
+$('guideArea').addEventListener('change', () => { if ($('guideQuery').value.trim()) runGuide(); });
+
+// 점검 결과 메모의 '기재요령에서 찾기'
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-guide]');
+  if (!b) return;
+  const fromFile = !!b.closest('#filecheck');
+  $('guideLevel').value = (fromFile ? $('fileLevel') : $('level')).value;
+  $('guideArea').value = '';
+  $('guideQuery').value = b.dataset.guide;
+  selectTab($('tab-guide'));
+  runGuide();
+  $('guide').scrollIntoView({ block: 'start' });
 });
 
 load();

@@ -1,6 +1,8 @@
 // 점검 결과를 '교정지'로 그린다: 원문(명조) 위에 교정 부호, 오른쪽 여백에 번호 붙은 빨간 메모.
 // 표시가 겹쳐도 덮어쓰지 않도록, 글을 경계마다 잘라 조각마다 걸린 심각도를 모두 붙인다.
 
+import { RULE_QUERY } from './guide.js';
+
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const ORDER = { 금지: 0, 형식: 1, 확인: 2 };
@@ -55,7 +57,9 @@ function noteHtml({ ns, f, quotes }) {
   const where = ns.length ? `<b class="num">${ns.join(', ')}</b>` : '<b class="num all">칸</b>';
   const cut = (q) => (q.length > 40 ? q.slice(0, 40) + '…' : q);
   const quote = quotes.length ? quotes.slice(0, 3).map((q) => `<q>${esc(cut(q))}</q>`).join('') : '';
-  return `<li class="${f.심각도}">${where}<span class="note-hand ${f.심각도}">${esc(f.항목)}</span>${quote}<p>${esc(f.메시지)}</p><cite>${esc(f.근거 || '')}</cite></li>`;
+  const q = RULE_QUERY[f.ruleId];
+  const find = q ? `<button type="button" class="link" data-guide="${esc(q)}">기재요령에서 찾기</button>` : '';
+  return `<li class="${f.심각도}">${where}<span class="note-hand ${f.심각도}">${esc(f.항목)}</span>${quote}<p>${esc(f.메시지)}</p><cite>${esc(f.근거 || '')}</cite>${find}</li>`;
 }
 
 /** 칸 하나(과목 세특, 창체 영역, 붙여넣은 문장 등)를 교정지 한 줄로 */

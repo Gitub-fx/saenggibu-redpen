@@ -1,0 +1,23 @@
+// 기재요령 찾아보기 시험: node tests/guide.test.mjs
+import fs from 'fs';
+import { searchGuide, terms, snippet, RULE_QUERY } from '../js/guide.js';
+let fail = 0;
+const t = (name, cond, d = '') => { if (!cond) fail++; console.log(cond ? 'OK  ' : 'FAIL', name, cond ? '' : d); };
+const load = (lv) => JSON.parse(fs.readFileSync(new URL(`../data/guide/${lv}.json`, import.meta.url), 'utf8'));
+const hi = load('고등학교'), el = load('초등학교'), mid = load('중학교');
+t('세 학교급 색인', hi.items.length > 100 && mid.items.length > 100 && el.items.length > 100);
+t('검색어 나누기', terms('임원 "재임 기간"').join(',') === '임원,재임기간');
+let r = searchGuide(hi, '대회');
+t('고등 "대회" → 기재 금지 조항', r.length && r.some((x) => /대회 참여 사실/.test(x.title + x.text)), r.slice(0, 3).map((x) => x.title));
+r = searchGuide(hi, '공인어학시험');
+t('고등 "공인어학시험" 첫 결과에 TOEIC', r.length && /TOEIC/.test(r[0].text + (r[1] || {}).text), r.slice(0, 2).map((x) => x.title));
+r = searchGuide(el, '최대 글자수');
+t('초등 "최대 글자수" → 참고자료', r.some((x) => x.area === '참고자료'), r.slice(0, 3).map((x) => x.title));
+r = searchGuide(hi, '임원 재임기간', { area: '창의적 체험활동' });
+t('영역 거르기', r.length && r.every((x) => x.area === '창의적 체험활동'));
+t('조각 미리보기에 검색어', /대회/.test(snippet('가나다 교내 대회 참여 사실과', ['대회'])));
+t('없는 말은 빈 결과', searchGuide(hi, '존재하지않는검색어xyz').length === 0);
+const rules = JSON.parse(fs.readFileSync(new URL('../data/rules.json', import.meta.url), 'utf8'));
+const missing = rules.기재금지.map((x) => x.id).filter((id) => !RULE_QUERY[id]);
+t('모든 기재 금지 규칙에 찾아볼 말', !missing.length, missing);
+console.log(fail ? `${fail} FAIL` : 'ALL PASS'); process.exit(fail ? 1 : 0);
