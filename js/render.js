@@ -5,33 +5,38 @@ import { RULE_QUERY } from './guide.js';
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const ORDER = { 금지: 0, 형식: 1, 확인: 2 };
+const ORDER = { 금지: 0, 형식: 1, 확인: 2, AI: 3 };
+const LETTERS = '가나다라마바사아자차';
 
 /**
  * @returns {{ html: string, notes: { ns: number[], f: object, quotes: string[] }[] }}
  *   html: 교정 부호가 들어간 원문, notes: 여백 메모 (범위 없는 지적은 ns=[]로 맨 앞, 같은 지적은 묶음)
  */
 export function markText(text, findings) {
-  const ranged = findings.filter((f) => f.end > f.start).sort((a, b) => a.start - b.start || ORDER[a.심각도] - ORDER[b.심각도]);
-  const whole = findings.filter((f) => !(f.end > f.start));
+  // AI 첨삭 표시(심각도 'AI')는 연필 밑줄과 가·나·다 번호를 쓰고, 규칙 메모 번호(1, 2, 3)에는 끼지 않는다
+  const all = findings.filter((f) => f.end > f.start).sort((a, b) => a.start - b.start || ORDER[a.심각도] - ORDER[b.심각도]);
+  const ranged = all.filter((f) => f.심각도 !== 'AI');
+  const pencil = all.filter((f) => f.심각도 === 'AI');
+  const whole = findings.filter((f) => !(f.end > f.start) && f.심각도 !== 'AI');
   ranged.forEach((f, i) => (f._n = i + 1));
+  pencil.forEach((f) => (f._n = f.label || LETTERS[f.i] || '•'));
 
   const cuts = new Set([0, text.length]);
-  ranged.forEach((f) => { cuts.add(f.start); cuts.add(f.end); });
+  all.forEach((f) => { cuts.add(f.start); cuts.add(f.end); });
   const pts = [...cuts].sort((a, b) => a - b);
   const endsAt = new Map();
-  ranged.forEach((f) => { if (!endsAt.has(f.end)) endsAt.set(f.end, []); endsAt.get(f.end).push(f._n); });
+  all.forEach((f) => { if (!endsAt.has(f.end)) endsAt.set(f.end, []); endsAt.get(f.end).push(f); });
 
   let html = '';
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
     const seg = esc(text.slice(a, b));
-    const on = ranged.filter((f) => f.start <= a && b <= f.end);
+    const on = all.filter((f) => f.start <= a && b <= f.end);
     if (on.length) {
       const kinds = [...new Set(on.map((f) => f.심각도))].sort((x, y) => ORDER[x] - ORDER[y]);
       html += `<span class="m ${kinds.join(' ')}" title="${esc(on.map((f) => f.항목).join(', '))}">${seg}</span>`;
     } else html += seg;
-    if (endsAt.has(b)) html += endsAt.get(b).map((n) => `<sup class="ref">${n}</sup>`).join('');
+    if (endsAt.has(b)) html += endsAt.get(b).map((f) => `<sup class="ref${f.심각도 === 'AI' ? ' ai' : ''}">${f._n}</sup>`).join('');
   }
   // 같은 지적(항목·설명이 같음)은 한 메모로 묶는다: "5, 6 AI 서식 기호"
   const groups = new Map();
@@ -68,8 +73,9 @@ export function unitRow(u) {
   const bytes = u.maxBytes
     ? `<span class="bytes${u.bytes > u.maxBytes ? ' over' : ''}">${u.bytes}/${u.maxBytes} byte</span>`
     : u.bytes != null ? `<span class="bytes">${u.bytes} byte</span>` : '';
-  return `<div class="proof-row">
-    <div class="proof-head"><b>${esc(u.label)}</b>${tally(u.findings)}${bytes}</div>
+  const ai = u.key && u.ai ? `<button type="button" class="ai-btn" data-ai="${esc(u.key)}" aria-expanded="false">AI 첨삭</button>` : '';
+  return `<div class="proof-row"${u.key ? ` data-key="${esc(u.key)}"` : ''}>
+    <div class="proof-head"><b>${esc(u.label)}</b>${tally(u.findings)}${bytes}${ai}</div>
     <div class="proof-text serif">${html}</div>
     <ol class="proof-notes">${notes.map(noteHtml).join('')}</ol>
   </div>`;

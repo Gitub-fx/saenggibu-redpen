@@ -11,6 +11,7 @@
   --headcell: #e9ecef;
   --red: #d7191f;
   --hl: #ffe766;
+  --pencil: #56606b;
   --serif: "Noto Serif KR", "바탕", Batang, serif;
   --sans: "Pretendard Variable", Pretendard, "맑은 고딕", "Malgun Gothic", sans-serif;
   --hand: "Nanum Pen Script", var(--sans);
@@ -192,6 +193,50 @@ button.small { padding: 4px 10px; font-size: .85rem; font-weight: 500; }
 mark.find { background: var(--hl); color: inherit; }
 button.link { background: none; border: 0; padding: 0; margin-top: 4px; font: inherit; font-size: .78rem; color: var(--ink); text-decoration: underline; cursor: pointer; }
 
+
+/* AI 첨삭: 빨간펜과 구분되는 연필(흑연색) 메모. 칸 아래 전체 폭으로 펼침 */
+.m.AI { border-bottom: 2px dotted var(--pencil); padding-bottom: 1px; }
+sup.ref.ai { color: var(--pencil); font-family: var(--hand); font-size: .95rem; font-weight: 400; }
+.ai-btn {
+  display: block; margin-top: 8px; font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+  background: var(--paper); color: var(--pencil); border: 1px dashed var(--pencil); border-radius: 2px; padding: 3px 9px;
+}
+.ai-btn:hover, .ai-btn[aria-expanded="true"] { border-style: solid; color: var(--ink); }
+.ai-panel {
+  grid-column: 1 / -1; border-top: 1px dashed var(--pencil); background: #f7f8f9;
+  padding: 12px 14px 14px 10.5em; font-size: .88rem;
+}
+.ai-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ai-head b { font-family: var(--hand); font-size: 1.45rem; font-weight: 400; color: var(--pencil); line-height: 1; }
+.ai-head span { color: var(--ink-soft); font-size: .8rem; }
+.ai-consent { margin: 6px 0; max-width: 60em; }
+.ai-preview summary { cursor: pointer; color: var(--ink-soft); font-size: .82rem; }
+.ai-preview .serif { white-space: pre-wrap; background: var(--paper); border: 1px solid #d5dae0; padding: 8px 10px; margin-top: 6px; max-height: 14em; overflow: auto; font-size: .9rem; }
+.ai-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ai-actions button.primary.small { padding: 5px 14px; font-size: .85rem; }
+.ai-wait { color: var(--pencil); font-family: var(--hand); font-size: 1.3rem; }
+.ai-summary { font-family: var(--hand); font-size: 1.3rem; line-height: 1.35; color: var(--pencil); margin: 6px 0 4px; max-width: 46em; }
+.ai-items { list-style: none; max-width: 52em; }
+.ai-items li { padding: 8px 0; }
+.ai-items li + li { border-top: 1px dotted #d5dae0; }
+.ai-n { display: inline-block; min-width: 1.5em; font-family: var(--hand); font-size: 1.25rem; font-weight: 400; color: var(--pencil); }
+.ai-kind { font-weight: 600; }
+.ai-items q { display: block; color: var(--ink-soft); quotes: "“" "”"; margin: 2px 0; }
+.ai-miss { display: block; color: #8a6d00; font-size: .76rem; }
+.ai-items p { margin: 2px 0; }
+.ai-rewrite { margin-top: 6px; border-left: 2px solid var(--pencil); padding: 2px 0 2px 10px; }
+.ai-rewrite > span { font-size: .76rem; color: var(--ink-soft); }
+.ai-rewrite .serif { line-height: 1.8; }
+
+.ai-settings { margin-top: 18px; background: var(--paper); border: 1px solid #d5dae0; }
+.ai-settings > summary { cursor: pointer; padding: 12px 18px; }
+.ai-settings > summary span { margin-left: 8px; font-size: .82rem; color: var(--ink-soft); }
+.ai-settings-body { padding: 0 18px 16px; font-size: .9rem; }
+.ai-settings-body > p { max-width: 60em; margin-top: 6px; }
+.ai-settings .actions { align-items: center; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; }
+.check input { width: auto; }
+
 /* 교정 부호 안내 */
 .legend { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 18px; font-size: .88rem; color: var(--ink-soft); }
 
@@ -216,6 +261,8 @@ button.link { background: none; border: 0; padding: 0; margin-top: 4px; font: in
   .proof-head b { display: inline; margin: 0 6px 0 0; }
   .proof-head .bytes { display: inline; margin: 0; }
   .proof-notes { border-left: 0; border-top: 1px dashed #f0a3a6; }
+  .ai-panel { padding-left: 14px; }
+  .ai-btn { display: inline-block; margin: 0 0 0 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }

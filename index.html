@@ -26,7 +26,7 @@
       <div class="intro-text">
         <h1>학년말 학생부,<br>파일째 넣으면 기재요령대로 교정합니다</h1>
         <p class="lead">나이스에서 출력한 PDF나 한글 파일을 넣으세요. 기재 금지어, 일자 표기, 글자수, 학생 간 같은 세특, AI가 쓴 흔적까지 2026 학교생활기록부 기재요령(초·중·고) 기준으로 찾아 표시합니다.</p>
-        <p class="privacy">파일은 이 컴퓨터의 브라우저 안에서만 읽습니다. 서버로 보내지 않고, 주민등록번호·이름·주소는 가려서 보여 줍니다.</p>
+        <p class="privacy">파일은 이 컴퓨터의 브라우저 안에서만 읽습니다. 서버로 보내지 않고, 주민등록번호·이름·주소는 가려서 보여 줍니다. AI 첨삭은 선생님이 누른 칸 하나만, 개인정보를 가린 글로 보냅니다.</p>
       </div>
 
       <figure class="specimen" aria-label="교정 예시">
@@ -103,10 +103,29 @@
       </div>
     </section>
 
+    <details class="ai-settings" id="aiSettings">
+      <summary><b>AI 첨삭 설정</b> <span id="aiStatus"></span></summary>
+      <div class="ai-settings-body">
+        <p>점검 결과의 서술형 칸(세특, 창체, 행특 등)에서 <b>AI 첨삭</b>을 누르면 Google Gemini가 그 칸만 읽고, 규칙으로는 못 잡는 곳(어느 학생에게나 붙일 수 있는 문장, 관찰 없는 평가, 영역에 맞지 않는 내용)을 짚고 고쳐 쓴 문장을 제안합니다.</p>
+        <p>평소에는 학교 서버를 거쳐 보냅니다. 키는 서버에만 있습니다. 서버가 준비되지 않았거나 하루 횟수를 다 쓰면, 선생님의 Gemini API 키로 브라우저에서 바로 보낼 수 있습니다.</p>
+        <div class="opts">
+          <label class="grow">내 Gemini API 키 <input type="password" id="aiKey" autocomplete="off" spellcheck="false" placeholder="Google AI Studio에서 발급한 키"></label>
+        </div>
+        <div class="actions">
+          <label class="check"><input type="checkbox" id="aiRemember"> 이 브라우저에 기억</label>
+          <button type="button" class="ghost" id="aiKeySave">키 저장</button>
+          <button type="button" class="ghost" id="aiKeyClear">키 지우기</button>
+          <span class="note" id="aiKeyState"></span>
+        </div>
+        <p class="note">키는 이 브라우저에만 두고 Google에만 보냅니다. ‘기억’을 고르지 않으면 창을 닫을 때 지워집니다. 여러 사람이 쓰는 컴퓨터에서는 기억하지 마세요. 키 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a></p>
+      </div>
+    </details>
+
     <section class="legend" aria-label="교정 부호">
       <span><i class="m 금지">취소선</i> 금지 — 기재요령상 쓸 수 없음</span>
       <span><i class="m 형식">물결 밑줄</i> 형식 — 표기 방식을 고칠 것</span>
       <span><i class="m 확인">형광펜</i> 확인 — 선생님이 판단할 것</span>
+      <span><i class="m AI">연필 점선</i> AI 첨삭 — 참고용 의견</span>
     </section>
   </main>
 

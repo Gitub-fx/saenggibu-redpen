@@ -2,11 +2,24 @@
 import { createChecker, neisBytes, similarity } from './engine.js';
 import { readFile, ReadError } from './reader.js';
 import { analyzeDocument } from './analyze.js';
-import { esc, unitRow, unitsSheet, tally } from './render.js';
+import { esc, unitRow, unitsSheet, tally, markText } from './render.js';
 import { loadGuide, searchGuide, terms } from './guide.js';
+import { SEMANTIC_AREAS, unmaskedPersonal, locate, SemanticError } from './semantic.js';
+import { requestReview, prepareText, guideFor, currentKey, setKey, clearKey, serverReady } from './ai.js';
 
 const $ = (id) => document.getElementById(id);
 let checker;
+
+// 화면에 그린 칸들: AI 첨삭 버튼이 원문·영역을 찾을 수 있게 보관 (패널마다 새로 그릴 때 비움)
+const kept = new Map();
+let seq = 0;
+function keep(u, ctx) {
+  u.key = `u${++seq}`;
+  u.ai = SEMANTIC_AREAS.has(u.area) && u.text.replace(/\s/g, '').length >= 30;
+  kept.set(u.key, { u, ...ctx });
+  return u;
+}
+function forget(panel) { for (const [k, v] of kept) if (v.panel === panel) kept.delete(k); }
 
 async function load() {
   try {
@@ -49,8 +62,10 @@ function run() {
   const area = $('area').value;
   const { findings, bytes, maxBytes } = checker.check(text, { level: $('level').value, area, grade: Number($('grade').value) });
   const label = $('area').selectedOptions[0] ? $('area').selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '') : '붙여넣은 문장';
+  forget('text');
+  const unit = keep({ label, area, text, findings, bytes, maxBytes }, { panel: 'text', level: $('level').value, names: [] });
   let html = `<div class="result-head"><h3>교정 결과</h3><div class="tally">${tally(findings)}</div></div>`;
-  html += `<div class="proof">${unitRow({ label, text, findings, bytes, maxBytes })}</div>`;
+  html += `<div class="proof">${unitRow(unit)}</div>`;
   if (!findings.length) html += '<p class="note">교정할 곳을 찾지 못했습니다. 내용이 사실과 맞는지, 학생의 특성이 드러나는지는 직접 확인해 주세요.</p>';
   $('result').innerHTML = html;
 }
@@ -86,7 +101,10 @@ async function checkFile(file) {
     fileOut.innerHTML = `<p class="bad">${esc(msg)}</p>`; return;
   }
   const names = $('names').value.split(',').map((x) => x.trim()).filter(Boolean);
-  const result = analyzeDocument(doc, checker, { level: $('fileLevel').value, grade: Number($('fileGrade').value), names });
+  const level = $('fileLevel').value;
+  const result = analyzeDocument(doc, checker, { level, grade: Number($('fileGrade').value), names });
+  forget('file');
+  result.students.forEach((st) => st.units.forEach((u) => keep(u, { panel: 'file', level, names })));
   renderResult(result);
 }
 
@@ -199,6 +217,122 @@ document.addEventListener('click', (e) => {
   runGuide();
   $('guide').scrollIntoView({ block: 'start' });
 });
+
+// ---- AI 첨삭 (Gemini) ----
+// 칸마다 [AI 첨삭] → 보낼 글을 보여 주고 동의를 받은 뒤 보냄 → 연필 메모(가·나·다)로 표시
+const LETTERS = '가나다라마바사아자차';
+
+function aiShell(entry) {
+  const text = prepareText(entry.u.text, entry.names);
+  const left = unmaskedPersonal(text);
+  const viaKey = !!currentKey();
+  const route = viaKey ? '선생님 Gemini 키로 Google에 바로 보냅니다.' : '학교 서버를 거쳐 Google Gemini로 보냅니다.';
+  const nameTip = entry.panel === 'text' ? ' 문장 점검 칸은 이름을 자동으로 가리지 못하니 학생 이름은 지우고 보내세요.' : '';
+  return `<div class="ai-head"><b>AI 첨삭</b><span>규칙으로 못 잡는 내용(개별성, 근거 없는 평가, 영역에 맞는지)을 AI가 연필로 짚어 줍니다. 참고용입니다.</span></div>
+    ${left.length
+      ? `<p class="bad">가리지 않은 개인정보(${esc(left.join(', '))})가 있어 보낼 수 없습니다.</p>`
+      : `<p class="ai-consent">보내는 것은 이 칸의 글(개인정보 가림), 영역 이름, 관련 기재요령 발췌뿐입니다. ${route} 무료 사용분은 Google이 서비스 개선에 쓸 수 있습니다.${nameTip}</p>
+    <details class="ai-preview"><summary>보낼 글 확인 (${text.length}자)</summary><div class="serif">${esc(text)}</div></details>`}
+    <div class="ai-actions">${left.length ? '' : '<button type="button" class="primary small" data-ai-send>보내기</button>'}<button type="button" class="ghost small" data-ai-close>닫기</button></div>`;
+}
+
+function aiResult(entry, res) {
+  const { u } = entry;
+  const items = res.items.map((it, i) => {
+    const p = locate(u.text, it.quote || '');
+    return { ...it, i, label: LETTERS[i], start: p.start, end: p.end, found: p.start !== -1 };
+  });
+  // 원문에 연필 밑줄 (규칙 교정 부호는 그대로)
+  const marks = items.filter((x) => x.found).map((x) => ({ start: x.start, end: x.end, match: x.quote, 심각도: 'AI', 항목: x.kind, 메시지: x.why, label: x.label }));
+  const row = document.querySelector(`.proof-row[data-key="${u.key}"] .proof-text`);
+  if (row) row.innerHTML = markText(u.text, [...u.findings, ...marks]).html;
+  const via = res.via === 'key' ? '내 키' : '학교 서버';
+  const list = items.map((x) => `<li>
+      <b class="ai-n">${x.label}</b><span class="ai-kind">${esc(x.kind)}</span>
+      ${x.quote ? `<q class="serif">${esc(x.quote)}</q>${x.found ? '' : '<small class="ai-miss">원문에서 이 구절을 찾지 못했습니다</small>'}` : ''}
+      <p>${esc(x.why)}</p>
+      ${x.rewrite ? `<div class="ai-rewrite"><span>고쳐 쓰면</span><p class="serif">${esc(x.rewrite)}</p><button type="button" class="link" data-copy="${esc(x.rewrite)}">고친 문장 복사</button></div>` : ''}
+      ${x.guide ? `<button type="button" class="link" data-guide="${esc(x.guide.title.replace(/^[^가-힣\w]+/, ''))}">근거: 기재요령 ‘${esc(x.guide.title)}’ 보기</button>` : ''}
+    </li>`).join('');
+  return `<div class="ai-head"><b>AI 첨삭</b><span>${esc(res.model || 'Gemini')}, ${via}, 참고용</span></div>
+    ${res.summary ? `<p class="ai-summary">${esc(res.summary)}</p>` : ''}
+    ${items.length ? `<ol class="ai-items">${list}</ol>` : '<p class="note">AI가 짚을 곳을 찾지 못했습니다.</p>'}
+    <p class="note">AI 판단은 틀릴 수 있습니다. 고쳐 쓴 문장은 원문에 있는 사실만 담았는지 확인한 뒤 나이스에 옮기세요.</p>
+    <div class="ai-actions"><button type="button" class="ghost small" data-ai-send>다시 받기</button><button type="button" class="ghost small" data-ai-close>닫기</button></div>`;
+}
+
+async function aiSend(panel, entry) {
+  const text = prepareText(entry.u.text, entry.names);
+  const areaLabel = entry.u.label.slice(0, 60);
+  panel.innerHTML = '<p class="ai-wait">AI가 읽는 중입니다… (10초 안팎)</p>';
+  try {
+    const guide = await guideFor(entry.level, entry.u.area);
+    const res = await requestReview({ text, areaLabel, level: entry.level, guide }, { apiKey: currentKey() });
+    panel.innerHTML = aiResult(entry, res);
+  } catch (e) {
+    const msg = e instanceof SemanticError ? e.message : 'AI 첨삭 중 문제가 생겼습니다. 다시 시도해 주세요.';
+    const offerKey = !currentKey() && (e.status === 0 || e.status === 503 || e.status === 429 || e.status === 404 || e.status >= 500);
+    panel.innerHTML = `<div class="ai-head"><b>AI 첨삭</b></div><p class="bad">${esc(msg)}</p>
+      <div class="ai-actions"><button type="button" class="ghost small" data-ai-send>다시 시도</button>${offerKey ? '<button type="button" class="ghost small" data-ai-settings>내 Gemini 키로 보내기</button>' : ''}<button type="button" class="ghost small" data-ai-close>닫기</button></div>`;
+  }
+}
+
+document.addEventListener('click', async (e) => {
+  const open = e.target.closest('[data-ai]');
+  const t = e.target.closest('[data-ai-send], [data-ai-close], [data-copy], [data-ai-settings]');
+  if (open) {
+    const entry = kept.get(open.dataset.ai);
+    const row = open.closest('.proof-row');
+    if (!entry || !row) return;
+    const had = row.querySelector('.ai-panel');
+    if (had) { had.remove(); open.setAttribute('aria-expanded', 'false'); return; }
+    const panel = document.createElement('div');
+    panel.className = 'ai-panel';
+    panel.innerHTML = aiShell(entry);
+    row.appendChild(panel);
+    open.setAttribute('aria-expanded', 'true');
+    const send = panel.querySelector('[data-ai-send]');
+    (send || panel.querySelector('[data-ai-close]')).focus();
+    return;
+  }
+  if (!t) return;
+  if (t.hasAttribute('data-copy')) {
+    try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = '복사했습니다'; } catch (err) { t.textContent = '복사하지 못했습니다. 직접 선택해 복사해 주세요'; }
+    return;
+  }
+  if (t.hasAttribute('data-ai-settings')) {
+    $('aiSettings').open = true; $('aiSettings').scrollIntoView({ block: 'center' }); $('aiKey').focus(); return;
+  }
+  const panel = t.closest('.ai-panel');
+  const row = panel && panel.closest('.proof-row');
+  const entry = row && kept.get(row.dataset.key);
+  if (!entry) return;
+  if (t.hasAttribute('data-ai-close')) {
+    const b = row.querySelector('[data-ai]');
+    panel.remove();
+    if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+    return;
+  }
+  aiSend(panel, entry);
+});
+
+// AI 첨삭 설정: 학교 서버 상태, 선생님 키
+function showAiStatus(ready) {
+  const key = currentKey();
+  $('aiStatus').textContent = key ? '내 키로 보냄' : ready ? '학교 서버 사용' : '학교 서버 준비 전, 내 키 필요';
+  $('aiKeyState').textContent = key ? `저장된 키: …${key.slice(-4)}` : '저장된 키 없음';
+}
+let ready = false;
+$('aiKeySave').addEventListener('click', () => {
+  const k = $('aiKey').value.trim();
+  if (!/^[\w-]{20,}$/.test(k)) { $('aiKeyState').textContent = '키 모양이 올바르지 않습니다. Google AI Studio에서 복사한 키를 붙여넣어 주세요.'; return; }
+  setKey(k, $('aiRemember').checked);
+  $('aiKey').value = '';
+  showAiStatus(ready);
+});
+$('aiKeyClear').addEventListener('click', () => { clearKey(); $('aiKey').value = ''; showAiStatus(ready); });
+showAiStatus(false);
+serverReady().then((r) => { ready = r; showAiStatus(r); });
 
 load();
   
