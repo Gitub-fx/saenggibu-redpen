@@ -11,6 +11,7 @@
 - `screenshots/` 고치기 전/후 화면
 - `PROMPTS.md` AI에게 한 요청 기록
 - `CHECKLIST.md` 고친 항목 정리
+- 제출 전 확인: `python3 tools/check_submission.py` (커밋한 날, CHECKLIST, 영상 길이, 공개 여부)
 
 ## 점검 엔진
 - `js/engine.js`: 규칙표(`data/rules.json`)로 문장을 점검하는 엔진. 브라우저 안에서만 동작

@@ -137,3 +137,9 @@
 - 로그인·본인 확인 코드·Gemini 키 값은 선생님이 직접 입력, 나머지(저장소 가져오기, 설정, 변수 이름)는 AI가 진행
 - `GEMINI_API_KEY`는 Secret(저장 후 다시 볼 수 없음), Production 환경에만 등록
 - 화면은 GitHub Pages(정적) 그대로, AI 첨삭만 Vercel 서버 함수를 부름. Vercel 주소에서 열어도 같은 화면이 동작
+
+> 11월 24일 교수님이 기말 과제 안내 페이지에 영상 추가와 과제 추가 내용 업로드 해줬어 이것도 반영해줘
+
+- 안내 페이지 11/24 수정본을 읽고 반영: 통과 조건별 감점(공개·배포 −10, 커밋한 날 모자라면 하루 −5, 기록 삭제 −10, 영상 코드 제작 아니면 −5), 마감 뒤 커밋은 세지 않음, `video/node_modules`는 커밋하지 않음, 패들릿 글에 저장소·배포·CHECKLIST.md 주소, 영상 하나는 첨부·하나는 댓글
+- `.gitignore` 추가(node_modules, Remotion 임시 폴더)
+- `tools/check_submission.py`: '제출 전 확인'을 한 번에 점검(커밋한 날, 기록 보존, CHECKLIST 디자인 줄, video 코드·mp4 길이, node_modules, 로그인 없이 열리는지)

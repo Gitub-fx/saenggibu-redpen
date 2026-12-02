@@ -1,0 +1,7 @@
+# 영상 도구(Remotion)와 빌드 도구의 설치 폴더는 올리지 않는다 (과제 안내 11/24)
+node_modules/
+video/node_modules/
+video/.remotion/
+tools/build-kordoc/node_modules/
+.vercel
+.DS_Store
