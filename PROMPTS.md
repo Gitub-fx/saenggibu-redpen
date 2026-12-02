@@ -128,3 +128,12 @@
 - 처음 계획에서 바꾼 것: 파일 전체를 보내는 대신 칸 하나씩, 누를 때만 / AI가 기재요령을 기억으로 인용하지 않게 발췌를 함께 보냄
 - 시험: `tests/semantic.test.mjs` 42건(가짜 Gemini 응답), `tests/e2e_ai.py`(화면, 가짜 서버). 화면: `screenshots/v4-ai*.png`
 - 남은 일: Vercel에 저장소 가져오기 + `GEMINI_API_KEY` 등록(선생님) → 배포 사이트에서 실제 응답 확인
+
+## 2026-12-02 (수) — Vercel 연결 (AI 첨삭 서버)
+
+> 직접 니가 해줘
+
+- Vercel(sonicfx 팀)에 저장소를 가져와 배포: https://saenggibu-redpen.vercel.app (서버 함수 `/api/semantic`)
+- 로그인·본인 확인 코드·Gemini 키 값은 선생님이 직접 입력, 나머지(저장소 가져오기, 설정, 변수 이름)는 AI가 진행
+- `GEMINI_API_KEY`는 Secret(저장 후 다시 볼 수 없음), Production 환경에만 등록
+- 화면은 GitHub Pages(정적) 그대로, AI 첨삭만 Vercel 서버 함수를 부름. Vercel 주소에서 열어도 같은 화면이 동작
