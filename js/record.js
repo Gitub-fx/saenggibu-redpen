@@ -1,6 +1,7 @@
 // 나이스 학교생활기록부 출력물(HWP·HWPX → kordoc 마크다운)의 표를 칸 단위로 읽어,
 // 점검할 칸(과목별 세특, 창체 영역별 특기사항, 출결 특기사항, 행특 등)을 꺼낸다.
 // 2026-11 실제 나이스 출력 한글 파일(전공과)의 표 구조를 보고 만들었다.
+import { sharedSentences } from './engine.js';
 
 /** HTML 표 하나 → 2차원 격자 (rowspan·colspan을 펼치되, 같은 칸은 같은 객체를 가리킴) */
 export function tableToGrid(html) {
@@ -238,9 +239,19 @@ export function recordChecks(items, similarity) {
     for (let b = a + 1; b < subj.length; b++) {
       const A = subj[a].it, B = subj[b].it;
       const sameName = A.meta.과목.replace(/\s/g, '') === B.meta.과목.replace(/\s/g, '');
+      // 아주 짧은 칸(글자 30자 미만)은 우연히 비슷할 수 있어 칸 전체 비교에서 뺌
+      const longEnough = A.text.replace(/\s/g, '').length >= 30 && B.text.replace(/\s/g, '').length >= 30;
       const sim = similarity(A.text, B.text);
-      if (sim >= 0.95 || (sameName && sim >= 0.7)) {
-        out.push({ item: subj[b].i, start: 0, end: 0, match: '', ruleId: 'dup-semester', 항목: sim >= 0.95 ? '세특 동일 기재' : '세특 유사 기재', 심각도: '확인', 메시지: `“${A.label}” 세특과 ${Math.round(sim * 100)}% 같습니다. 학기별 성장과 변화가 드러나게 써야 합니다`, 근거: '기재요령 교과학습발달상황, 2026 학생부 현장점검 결과 분석②' });
+      const 근거 = '기재요령 교과학습발달상황, 2026 학생부 현장점검 결과 분석②';
+      const sameShort = !longEnough && sameName && A.text.replace(/\s/g, '') === B.text.replace(/\s/g, '');
+      if (sameShort || (longEnough && (sim >= 0.95 || (sameName && sim >= 0.7)))) {
+        out.push({ item: subj[b].i, start: 0, end: 0, match: '', ruleId: 'dup-semester', 항목: sim >= 0.95 ? '세특 동일 기재' : '세특 유사 기재', 심각도: '확인', 메시지: `“${A.label}” 세특과 ${Math.round(sim * 100)}% 같습니다. 학기별 성장과 변화가 드러나게 써야 합니다`, 근거 });
+      }
+      // 칸 전체는 달라도, 같은 과목에서 문장을 그대로 옮겨 쓴 곳은 문장 단위로 표시 (칸 전체가 같으면 생략)
+      if (sameName && sim < 0.95) {
+        for (const x of sharedSentences(A.text, B.text, 0.9)) {
+          out.push({ item: subj[b].i, start: x.start, end: x.end, match: x.s, ruleId: 'dup-semester-sentence', 항목: '다른 학기와 같은 문장', 심각도: '확인', 메시지: `“${A.label}” 세특에 ${x.sim === 1 ? '똑같은' : '거의 같은'} 문장이 있습니다. 이번 학기에 새로 보인 모습으로 바꿀 수 있는지 확인하세요`, 근거 });
+        }
       }
     }
   }

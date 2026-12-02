@@ -65,6 +65,22 @@ expect('임원: 바른 재임 기간 통과', !ids(r).some((x) => x.startsWith('
 r = check('학생자치회 회장(2026.03.01.-2026.07.31.)으로 활동함.', { area: '창체_자율자치', grade: 1 });
 expect('임원: 1·2학년 학년말 확인', ids(r).includes('officer-term-end'), ids(r));
 
+// 임원 보완 (12/2): 기재요령 예시, 학기 임원, 종류, 앞뒤 바뀜, 두 학년, 동아리 부장, 물결표
+r = check('1학기 전교 학생자치회 부회장(2026.03.01.-2026.08.18.)으로 활동함.', { area: '창체_자율자치', grade: 1 });
+expect('기재요령 예시(1학기 임원)는 통과', !ids(r).some((x) => x.startsWith('officer')), ids(r));
+r = check('학생자치회 회장(2026.03.01.-2027.02.28.)으로 활동함.', { area: '창체_자율자치', grade: 1 });
+expect('전교·학년·학급 없으면 종류 확인', ids(r).includes('officer-kind'), ids(r));
+r = check('1학기 반장(2026.03.01.-2026.08.18.)으로 활동함.', { area: '창체_자율자치', grade: 1 });
+expect('반장은 학급 임원이라 종류 확인 안 함', !ids(r).includes('officer-kind'), ids(r));
+r = check('학급 반장(2026.08.19.-2026.03.01.)으로 활동함.', { area: '창체_자율자치', grade: 2 });
+expect('재임 기간 앞뒤 바뀜', ids(r).includes('officer-term-order'), ids(r));
+r = check('2학기 학급 반장(2026.08.19.-2027.03.15.)으로 활동함.', { area: '창체_자율자치', grade: 2 });
+expect('두 학년에 걸친 재임 기간', ids(r).includes('officer-term-split'), ids(r));
+r = check('방송부장으로 방송 장비를 관리함.', { area: '창체_자율자치', grade: 1 });
+expect('동아리 부서의 부장은 임원으로 보지 않음', !ids(r).some((x) => x.startsWith('officer')), ids(r));
+r = check('학급 반장(2026.03.01.~2027.02.28.)으로 활동함.', { area: '창체_자율자치', grade: 1 });
+expect('물결표 기간: 기간 누락이 아니라 일자 형식으로', !ids(r).includes('officer-term') && ids(r).includes('date-format'), ids(r));
+
 // 글자수
 r = check('가'.repeat(301), { area: '행특' });
 expect('행특 300자 초과', ids(r).includes('length') && r.maxBytes === 900, ids(r));

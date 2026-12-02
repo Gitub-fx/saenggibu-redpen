@@ -68,6 +68,6 @@ export const RULE_QUERY = {
   university: '대학명', organization: '기관명 교육관련기관', lecturer: '강사명', license: '자격증', 'school-name': '학교명',
   'ai-refer': '생성형', 'ai-markdown': '생성형', 'ai-ending': '명사형', 'special-char': '특수문자', english: '영문',
   'date-format': '기간 입력', 'attend-days': '기타결석 사유', 'attend-sum': '기타결석 사유', 'attend-recognized': '출석인정결석',
-  'attend-disease': '질병', 'officer-term': '임원 재임기간', 'officer-term-end': '임원 재임기간', length: '최대 글자수',
-  'dup-semester': '세부능력 및 특기사항', 'dup-student': '세부능력 및 특기사항', 'dup-sentence': '세부능력 및 특기사항',
+  'attend-disease': '질병', 'officer-term': '임원 재임기간', 'officer-term-end': '임원 재임기간', 'officer-kind': '임원의 종류', 'officer-term-order': '임원 재임기간', 'officer-term-split': '재임 기간이 2개 학년', length: '최대 글자수',
+  'dup-semester': '세부능력 및 특기사항', 'dup-student': '세부능력 및 특기사항', 'dup-sentence': '세부능력 및 특기사항', 'dup-semester-sentence': '세부능력 및 특기사항', 'dup-student-sentence': '세부능력 및 특기사항', 'dup-class-sentence': '세부능력 및 특기사항',
 };

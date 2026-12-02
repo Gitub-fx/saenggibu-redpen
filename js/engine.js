@@ -194,20 +194,45 @@ export function createChecker(rules, orgs) {
       }
     }
 
-    // 7) 임원 재임 기간
+    // 7) 임원: 종류(전교·학년·학급)와 재임 기간 (기재요령 창체 ➍-다, 재임기간 입력 방법)
     if (area === '창체_자율자치') {
       const o = rules.임원;
       const lastGrade = (o.마지막학년 || {})[level] || 3;
-      const termRe = new RegExp(o.재임기간정규식, 'u');
+      // 하이픈 대신 물결표를 쓴 기간도 '기간이 있음'으로 본다 (물결표는 일자 규칙이 따로 잡음)
+      const termRe = /\(\s*(\d{4})\.(\d{2})\.(\d{2})\.?\s*[-~∼]\s*(\d{4})\.(\d{2})\.(\d{2})\.?\s*\)/u;
+      const kindRe = /(전교|학년|학급|반)\s*$|(전교|학년|학급)/;
       for (const raw of allMatches(new RegExp(o.임원정규식, 'u'), text)) {
         const lead = raw.match.length - raw.match.trimStart().length;
         const h = { start: raw.start + lead, end: raw.end, match: raw.match.trimStart() };
+        // '방송부장'처럼 부서 이름에 붙은 '부장'은 자치 임원으로 보지 않음
+        if (/^부장/.test(h.match) && /[가-힣]/.test(text[h.start - 1] || '')) continue;
+        const before = text.slice(Math.max(0, h.start - 25), h.start);
+        const semester = /([12])\s*학기\s*[^.()]{0,20}$/.exec(before);
         const after = text.slice(h.end, h.end + 40);
         const m = after.match(termRe);
+        if (!/^부?반장/.test(h.match) && !kindRe.test(before.split(/[.。]/).pop() + h.match)) {
+          add({ ...h, ruleId: 'officer-kind', 항목: '임원 종류', 심각도: '확인', 메시지: "어느 임원인지 알 수 있게 '전교', '학년', '학급' 등을 함께 씁니다 (예: 전교 학생자치회 부회장)", 근거: o.근거 });
+        }
         if (!m) {
           add({ ...h, ruleId: 'officer-term', 항목: '임원 재임 기간', 심각도: o.심각도, 메시지: o.설명, 근거: o.근거 });
-        } else if (grade !== lastGrade && !m[0].includes(o.학년말)) {
-          add({ start: h.start, end: h.end + after.indexOf(m[0]) + m[0].length, match: h.match + m[0], ruleId: 'officer-term-end', 항목: '임원 재임 기간 끝', 심각도: '확인', 메시지: `마지막 학년이 아닌 임원의 재임 기간은 학년말(${o.학년말})까지 씁니다 (마지막 학년은 졸업일까지)`, 근거: o.근거 });
+          continue;
+        }
+        const span = { start: h.start, end: h.end + after.indexOf(m[0]) + m[0].length };
+        span.match = text.slice(span.start, span.end);
+        const from = m[1] + m[2] + m[3], to = m[4] + m[5] + m[6];
+        if (from > to) {
+          add({ ...span, ruleId: 'officer-term-order', 항목: '재임 기간 앞뒤 바뀜', 심각도: '형식', 메시지: '재임 기간의 시작일이 끝나는 날보다 늦습니다. 날짜를 확인하세요', 근거: o.근거 });
+          continue;
+        }
+        // 한 학년도는 3월 1일 ~ 다음 해 2월 말: 두 학년에 걸치면 학년마다 나눠 씀
+        const schoolYear = (y, mo) => (Number(mo) >= 3 ? Number(y) : Number(y) - 1);
+        if (schoolYear(m[1], m[2]) !== schoolYear(m[4], m[5])) {
+          add({ ...span, ruleId: 'officer-term-split', 항목: '두 학년에 걸친 재임 기간', 심각도: '확인', 메시지: '재임 기간이 두 학년에 걸치면 해당 학년의 자율·자치활동에 나누어 씁니다', 근거: o.근거 });
+          continue;
+        }
+        // 학기 단위로 뽑은 임원(“1학기 …”)은 학기 끝날까지가 맞으므로 학년말 확인에서 뺌
+        if (!semester && grade !== lastGrade && !m[0].includes(o.학년말)) {
+          add({ ...span, ruleId: 'officer-term-end', 항목: '임원 재임 기간 끝', 심각도: '확인', 메시지: `마지막 학년이 아닌 임원의 재임 기간은 학년말(${o.학년말})까지 씁니다. 학기 단위로 뽑았으면 '1학기'처럼 앞에 밝히고, 임기 중에 그만두었으면 실제 종료일이 맞는지 확인하세요 (마지막 학년은 졸업일까지)`, 근거: o.근거 });
         }
       }
     }
@@ -258,4 +283,38 @@ export function similarity(a, b) {
   let inter = 0;
   for (const x of A) if (B.has(x)) inter++;
   return inter / (A.size + B.size - inter);
+}
+
+/** 서술형 칸을 문장으로 나눔(위치 포함). 너무 짧은 문장(글자 12자 미만)은 비교에서 뺌 */
+export function sentenceSpans(text, min = 12) {
+  const out = [];
+  for (const m of text.matchAll(/[^.!?\n]+[.!?]?/g)) {
+    const raw = m[0];
+    const lead = raw.length - raw.trimStart().length;
+    const s = raw.trim();
+    if (s.replace(/[\s.,]/g, '').length < min) continue;
+    out.push({ s, start: m.index + lead, end: m.index + lead + s.length, key: s.replace(/[\s.,·]/g, '') });
+  }
+  return out;
+}
+
+/**
+ * B의 문장 가운데 A에 거의 같은 문장이 있는 것 (세특 동일·유사 기재를 '어느 문장이' 같은지까지 보여 주려고)
+ * @returns {{ start, end, s, sim }[]} B 안의 위치
+ */
+export function sharedSentences(a, b, threshold = 0.8) {
+  const A = sentenceSpans(a);
+  if (!A.length) return [];
+  const keys = new Set(A.map((x) => x.key));
+  const out = [];
+  for (const y of sentenceSpans(b)) {
+    if (keys.has(y.key)) { out.push({ ...y, sim: 1 }); continue; }
+    let best = 0;
+    for (const x of A) {
+      if (Math.abs(x.key.length - y.key.length) > Math.max(x.key.length, y.key.length) * 0.4) continue;
+      best = Math.max(best, similarity(x.s, y.s));
+    }
+    if (best >= threshold) out.push({ ...y, sim: best });
+  }
+  return out;
 }
