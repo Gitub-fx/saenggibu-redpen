@@ -11,6 +11,7 @@
 - `screenshots/` 고치기 전/후 화면
 - `PROMPTS.md` AI에게 한 요청 기록
 - `CHECKLIST.md` 고친 항목 정리
+- 화면 상태 시험: `python3 tests/e2e_states.py` (휴대폰, 빈 화면, 오류·연결 끊김)
 - 제출 전 확인: `python3 tools/check_submission.py` (커밋한 날, CHECKLIST, 영상 길이, 공개 여부)
 
 ## 점검 엔진

@@ -7,6 +7,15 @@ export class ReadError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 
+/** 읽기 도구(pdf.js, kordoc, 글자 인식)를 불러오다 끊기면 '파일 손상'이 아니라 '연결 문제'로 알린다 */
+export async function loadTool(url) {
+  try {
+    return await import(url);
+  } catch (e) {
+    throw new ReadError('network', '파일을 읽는 도구를 내려받지 못했습니다. 인터넷 연결을 확인한 뒤 다시 넣어 주세요.');
+  }
+}
+
 /** 나이스 출력물의 쪽 머리글·바닥글 줄(출력일·쪽 번호·복합기 출력 기록)을 지운다 */
 export function stripPageFurniture(text) {
   return text
@@ -31,7 +40,7 @@ export function detectKind(name, bytes) {
 
 /** PDF → 줄 단위 텍스트 (같은 높이의 글자를 한 줄로 모음) */
 async function readPdf(bytes, opts = {}) {
-  const pdfjs = await import(new URL('pdfjs/pdf.min.mjs', VENDOR).href);
+  const pdfjs = await loadTool(new URL('pdfjs/pdf.min.mjs', VENDOR).href);
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.mjs', VENDOR).href;
   let doc;
   try {
@@ -68,7 +77,7 @@ async function readPdf(bytes, opts = {}) {
   if (text.replace(/\s/g, '').length < 20 * doc.numPages) {
     // 스캔한 PDF: 브라우저 안에서 글자 인식(OCR)
     if (!opts.allowOcr) throw new ReadError('no-text', '글자 정보가 없는 PDF입니다(스캔본). 글자 인식으로 읽으려면 다시 넣어 주세요.');
-    const { ocrPdf } = await import('./ocr.js');
+    const { ocrPdf } = await loadTool(new URL('./ocr.js', import.meta.url).href);
     let ocrPages;
     try {
       ocrPages = await ocrPdf(doc, opts.onPage);
@@ -100,7 +109,7 @@ function markdownToPlain(md) {
 }
 
 async function readHwp(bytes) {
-  const K = await import(new URL('kordoc-browser.mjs', VENDOR).href);
+  const K = await loadTool(new URL('kordoc-browser.mjs', VENDOR).href);
   let r;
   try {
     r = await K.parse(bytes);
@@ -122,9 +131,15 @@ async function readHwp(bytes) {
 export async function readFile(file, opts = { allowOcr: true }) {
   const MAX = 30 * 1024 * 1024;
   if (file.size > MAX) throw new ReadError('too-big', '파일이 30MB보다 큽니다. 학급 단위로 나눠 출력해 주세요.');
+  if (file.size === 0) throw new ReadError('empty', '내용이 없는 빈 파일입니다. 저장이 끝까지 되었는지 확인해 주세요.');
   const bytes = await file.arrayBuffer();
   const kind = detectKind(file.name, bytes);
-  if (kind === 'pdf') return { name: file.name, kind, ...(await readPdf(bytes, opts)) };
-  if (kind === 'hwp' || kind === 'hwpx') return { name: file.name, kind, ...(await readHwp(bytes)) };
-  throw new ReadError('unsupported', 'PDF, 한글(.hwp, .hwpx) 파일만 점검할 수 있습니다.');
+  let doc;
+  if (kind === 'pdf') doc = { name: file.name, kind, ...(await readPdf(bytes, opts)) };
+  else if (kind === 'hwp' || kind === 'hwpx') doc = { name: file.name, kind, ...(await readHwp(bytes)) };
+  else throw new ReadError('unsupported', 'PDF, 한글(.hwp, .hwpx) 파일만 점검할 수 있습니다.');
+  if (!String(doc.text || '').replace(/\s/g, '') && !String(doc.markdown || '').replace(/[\s|<>/a-z="0-9-]/gi, '')) {
+    throw new ReadError('no-content', '파일은 열었지만 읽을 글자가 없습니다. 학생부 내용이 들어 있는 파일인지 확인해 주세요.');
+  }
+  return doc;
 }

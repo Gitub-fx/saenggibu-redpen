@@ -6,9 +6,11 @@ import { esc, unitRow, unitsSheet, tally, markText } from './render.js';
 import { loadGuide, searchGuide, terms } from './guide.js';
 import { SEMANTIC_AREAS, unmaskedPersonal, locate, SemanticError } from './semantic.js';
 import { requestReview, prepareText, guideFor, currentKey, setKey, clearKey, serverReady } from './ai.js';
+import { explainReadError, errorView, loadingView, emptyView, cleanStamp } from './states.js';
 
 const $ = (id) => document.getElementById(id);
 let checker;
+const fileOut = $('fileResult');
 
 // 화면에 그린 칸들: AI 첨삭 버튼이 원문·영역을 찾을 수 있게 보관 (패널마다 새로 그릴 때 비움)
 const kept = new Map();
@@ -30,9 +32,13 @@ async function load() {
     checker = createChecker(rules, orgs);
     fillAreas();
   } catch (e) {
-    $('result').innerHTML = '<p class="bad">규칙을 불러오지 못했습니다. 새로고침 해 주세요.</p>';
+    const v = errorView({ title: '점검 규칙을 불러오지 못했습니다', detail: '인터넷 연결이 끊겼거나 사이트에 잠시 문제가 있습니다. 규칙이 없으면 점검을 시작할 수 없습니다.', tips: ['연결을 확인한 뒤 새로고침해 주세요.'], actions: ['reload'] });
+    $('result').innerHTML = v;
+    fileOut.innerHTML = v;
   }
 }
+const EMPTY_FILE = emptyView('아직 점검한 파일이 없습니다.', '위 칸에 학생부 파일을 넣으면 학생별 교정지가 여기에 나옵니다. 파일이 없으면 가상 학생 자료로 먼저 해 보세요.');
+const EMPTY_TEXT = emptyView('붙여넣은 문장의 교정 결과가 여기에 나옵니다.', '나이스에 입력하기 전 문장을 한 칸씩 점검할 때 쓰세요.');
 
 function fillAreas() {
   const areas = checker.areas($('level').value);
@@ -58,13 +64,13 @@ function updateCounter() {
 function run() {
   if (!checker) return;
   const text = $('input').value;
-  if (!text.trim()) { $('result').innerHTML = '<p class="note">점검할 문장을 입력칸에 붙여넣은 뒤 다시 눌러 주세요.</p>'; $('input').focus(); return; }
+  if (!text.trim()) { $('result').innerHTML = emptyView('점검할 문장이 비어 있습니다.', '입력칸에 문장을 붙여넣은 뒤 [점검하기]를 눌러 주세요.'); $('input').focus(); return; }
   const area = $('area').value;
   const { findings, bytes, maxBytes } = checker.check(text, { level: $('level').value, area, grade: Number($('grade').value) });
   const label = $('area').selectedOptions[0] ? $('area').selectedOptions[0].textContent.replace(/\s*\(.*\)$/, '') : '붙여넣은 문장';
   forget('text');
   const unit = keep({ label, area, text, findings, bytes, maxBytes }, { panel: 'text', level: $('level').value, names: [] });
-  let html = `<div class="result-head"><h3>교정 결과</h3><div class="tally">${tally(findings)}</div></div>`;
+  let html = `<div class="result-head"><h3>교정 결과</h3><div class="tally">${findings.length ? tally(findings) : cleanStamp()}</div></div>`;
   html += `<div class="proof">${unitRow(unit)}</div>`;
   if (!findings.length) html += '<p class="note">교정할 곳을 찾지 못했습니다. 내용이 사실과 맞는지, 학생의 특성이 드러나는지는 직접 확인해 주세요.</p>';
   $('result').innerHTML = html;
@@ -86,19 +92,21 @@ $('speller').addEventListener('click', async () => {
     : '복사하지 못했습니다. 입력칸의 문장을 직접 복사(Ctrl+A, Ctrl+C)해 바른한글 창에 붙여넣어 주세요.';
 });
 // ---- 파일 점검 ----
-const fileOut = $('fileResult');
+let lastFile = null, lastSample = null;
 async function checkFile(file) {
-  if (!checker) { fileOut.innerHTML = '<p class="bad">규칙을 아직 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.</p>'; return; }
-  fileOut.innerHTML = `<p>“${esc(file.name)}” 읽는 중…</p>`;
+  lastFile = file;
+  if (!checker) { fileOut.innerHTML = errorView({ title: '점검 규칙을 아직 불러오지 못했습니다', detail: '잠시 뒤 다시 시도해 주세요. 계속되면 새로고침해 주세요.', actions: ['retry', 'reload'] }); return; }
+  fileOut.innerHTML = loadingView(`“${file.name}” 읽는 중…`, '파일은 이 컴퓨터의 브라우저 안에서만 읽습니다.');
   let doc;
   try {
     doc = await readFile(file, {
       allowOcr: true,
-      onPage: ({ page, total }) => { fileOut.innerHTML = `<p>스캔한 PDF라서 글자를 인식하는 중… (${page}/${total}쪽)<br><small>한 쪽에 몇 초씩 걸립니다. 파일은 이 컴퓨터 안에서만 처리합니다.</small></p>`; },
+      onPage: ({ page, total }) => { fileOut.innerHTML = loadingView(`스캔한 PDF라서 글자를 인식하는 중… (${page}/${total}쪽)`, '한 쪽에 몇 초씩 걸립니다. 파일은 이 컴퓨터 안에서만 처리합니다.'); },
     });
   } catch (e) {
-    const msg = e instanceof ReadError ? e.message : '파일을 읽는 중 문제가 생겼습니다. 다시 시도해 주세요.';
-    fileOut.innerHTML = `<p class="bad">${esc(msg)}</p>`; return;
+    fileOut.innerHTML = errorView(explainReadError(e instanceof ReadError ? e : {}, file.name));
+    fileOut.querySelector('[data-state-act]')?.focus();
+    return;
   }
   const names = $('names').value.split(',').map((x) => x.trim()).filter(Boolean);
   const level = $('fileLevel').value;
@@ -112,8 +120,11 @@ function renderResult(r) {
   const all = r.students.flatMap((st) => st.units.flatMap((u) => u.findings));
   const hidden = r.hidden.map((h) => `${h.id} ${h.count}건`).join(', ') || '없음';
   const kind = `${r.kind.toUpperCase()}${r.ocr ? ' (스캔본, 글자 인식)' : ''}${r.pageCount ? `, ${r.pageCount}쪽` : ''}`;
-  let html = `<div class="result-head"><h3>${esc(r.name)}</h3><div class="tally">${tally(all)}</div></div>
+  // 학생부 영역 제목을 하나도 못 찾았으면(다른 문서) 알려 준다
+  const unknown = r.mode === 'sections' && r.students.length === 1 && r.students[0].units.length === 1 && r.students[0].units[0].label === '전체';
+  let html = `<div class="result-head"><h3>${esc(r.name)}</h3><div class="tally">${all.length ? tally(all) : cleanStamp()}</div></div>
     <p class="meta">${esc(kind)}, 학생 ${r.students.length}명${r.mode === 'record' ? ', 표의 칸마다 따로 점검' : ''}. 가린 개인정보: ${esc(hidden)}</p>
+    ${unknown ? '<p class="warn">학생부 영역 제목(1. 인적·학적사항, 6. 창의적 체험활동상황 등)을 찾지 못해 글 전체를 한 칸으로 점검했습니다. 나이스 학생부 출력물이 맞는지 확인해 주세요. 영역별 글자수 점검은 하지 않았습니다.</p>' : ''}
     ${r.ocr ? '<p class="warn">스캔한 PDF라서 글자 인식으로 읽었습니다. 인식 오류(예: 실천→실친)가 섞일 수 있으니 표시된 곳은 원본과 대조해 주세요. 가장 정확한 점검은 나이스에서 PDF·한글로 저장한 파일로 할 수 있습니다.</p>' : ''}`;
   if (r.students.length > 1) {
     html += '<table class="summary"><thead><tr><th>학생</th><th>금지</th><th>형식</th><th>확인</th></tr></thead><tbody>';
@@ -140,10 +151,14 @@ const drop = $('drop');
 ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) checkFile(f); });
 async function loadSample(name) {
+  lastSample = name; lastFile = null;
+  fileOut.innerHTML = loadingView('가상 학생 자료를 불러오는 중…');
   try {
     const blob = await fetch('./samples/' + encodeURIComponent(name)).then((r) => { if (!r.ok) throw new Error(); return r.blob(); });
     checkFile(new File([blob], name));
-  } catch (e) { fileOut.innerHTML = '<p class="bad">샘플 파일을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>'; }
+  } catch (e) {
+    fileOut.innerHTML = errorView({ title: '가상 학생 자료를 불러오지 못했습니다', detail: '인터넷 연결이 끊겼거나 사이트에 잠시 문제가 있습니다.', tips: ['연결을 확인한 뒤 [다시 시도]를 눌러 주세요. 가지고 있는 학생부 파일은 연결 없이도 점검할 수 있습니다(처음 한 번 읽기 도구를 내려받은 뒤).'], actions: ['retry', 'pick'] });
+  }
 }
 $('sample').addEventListener('click', () => loadSample('가상학생_전공과_학생부.hwpx'));
 $('samplePdf').addEventListener('click', () => loadSample('가상학생_학생부_샘플.pdf'));
@@ -185,16 +200,16 @@ function markTerms(text, ts) {
 
 async function runGuide() {
   const q = $('guideQuery').value.trim();
-  if (!q) { guideOut.innerHTML = '<p class="note">찾을 말을 입력하거나 자주 찾는 말을 눌러 보세요.</p>'; return; }
-  guideOut.innerHTML = '<p class="note">찾는 중…</p>';
+  if (!q) { guideOut.innerHTML = emptyView('찾을 말이 비어 있습니다.', '찾을 말을 입력하거나 자주 찾는 말을 눌러 보세요.'); $('guideQuery').focus(); return; }
+  guideOut.innerHTML = loadingView('찾는 중…');
   let guide;
   try { guide = await loadGuide($('guideLevel').value); }
-  catch (e) { guideOut.innerHTML = '<p class="bad">기재요령 자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 찾아 주세요.</p>'; return; }
+  catch (e) { guideOut.innerHTML = errorView({ title: '기재요령 자료를 불러오지 못했습니다', detail: '인터넷 연결이 끊겼거나 사이트에 잠시 문제가 있습니다.', actions: ['guide-retry'] }); return; }
   const area = $('guideArea').value;
   const found = searchGuide(guide, q, { area });
   const ts = terms(q);
   if (!found.length) {
-    guideOut.innerHTML = `<p class="note">“${esc(q)}”이(가) 들어간 내용을 찾지 못했습니다.${area ? ' 영역을 ‘전체’로 바꾸거나' : ''} 더 짧은 말로 찾아보세요.</p>`;
+    guideOut.innerHTML = emptyView(`“${q}”이(가) 들어간 내용을 찾지 못했습니다.`, `${area ? '영역을 ‘전체’로 바꾸거나 ' : ''}더 짧은 말로 찾아보세요. 띄어쓰기는 상관없습니다. 위의 ‘자주 찾는 말’도 눌러 보세요.`);
     return;
   }
   guideOut.innerHTML = `<p class="meta">${esc(guide.source)}에서 ${found.length}곳</p><ol class="guide-list">` + found.map((x) => `
@@ -333,6 +348,21 @@ $('aiKeySave').addEventListener('click', () => {
 $('aiKeyClear').addEventListener('click', () => { clearKey(); $('aiKey').value = ''; showAiStatus(ready); });
 showAiStatus(false);
 serverReady().then((r) => { ready = r; showAiStatus(r); });
+
+// 빈 화면·오류 상자의 버튼
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-state-act]');
+  if (!b) return;
+  const act = b.dataset.stateAct;
+  if (act === 'pick') $('file').click();
+  else if (act === 'sample') loadSample('가상학생_전공과_학생부.hwpx');
+  else if (act === 'retry') { if (lastFile) checkFile(lastFile); else if (lastSample) loadSample(lastSample); else location.reload(); }
+  else if (act === 'text') { selectTab($('tab-text')); $('input').focus(); }
+  else if (act === 'reload') location.reload();
+  else if (act === 'guide-retry') runGuide();
+});
+fileOut.innerHTML = EMPTY_FILE;
+$('result').innerHTML = EMPTY_TEXT;
 
 load();
   
