@@ -4,7 +4,8 @@ import { readFile, ReadError } from './reader.js';
 import { analyzeDocument } from './analyze.js';
 import { esc, unitRow, unitsSheet, tally, markText } from './render.js';
 import { loadGuide, searchGuide, terms } from './guide.js';
-import { SEMANTIC_AREAS, unmaskedPersonal, locate, SemanticError } from './semantic.js';
+import { SEMANTIC_AREAS, unmaskedPersonal, locate, SemanticError, novelWords } from './semantic.js';
+let novel = () => [];
 import { requestReview, prepareText, guideFor, currentKey, setKey, clearKey, serverReady } from './ai.js';
 import { explainReadError, errorView, loadingView, emptyView, cleanStamp } from './states.js';
 
@@ -121,6 +122,11 @@ function renderResult(r) {
   const hidden = r.hidden.map((h) => `${h.id} ${h.count}건`).join(', ') || '없음';
   const kind = `${r.kind.toUpperCase()}${r.ocr ? ' (스캔본, 글자 인식)' : ''}${r.pageCount ? `, ${r.pageCount}쪽` : ''}`;
   // 학생부 영역 제목을 하나도 못 찾았으면(다른 문서) 알려 준다
+  const noUnits = r.students.every((st) => st.units.length === 0);
+  if (noUnits) {
+    fileOut.innerHTML = errorView({ title: '학생부 내용을 찾지 못했습니다', detail: `“${r.name}”을(를) 읽었지만 학생부 영역(교과학습발달상황, 창의적 체험활동상황, 행동특성 및 종합의견 등)이 보이지 않습니다.`, tips: ['나이스 [학생부 출력]에서 저장한 파일인지 확인해 주세요.', '문장만 점검하려면 ‘문장 점검’ 탭에 붙여넣으세요.'], actions: ['pick', 'text'] });
+    return;
+  }
   const unknown = r.mode === 'sections' && r.students.length === 1 && r.students[0].units.length === 1 && r.students[0].units[0].label === '전체';
   let html = `<div class="result-head"><h3>${esc(r.name)}</h3><div class="tally">${all.length ? tally(all) : cleanStamp()}</div></div>
     <p class="meta">${esc(kind)}, 학생 ${r.students.length}명${r.mode === 'record' ? ', 표의 칸마다 따로 점검' : ''}. 가린 개인정보: ${esc(hidden)}</p>
@@ -251,7 +257,21 @@ function aiShell(entry) {
     <div class="ai-actions">${left.length ? '' : '<button type="button" class="primary small" data-ai-send>보내기</button>'}<button type="button" class="ghost small" data-ai-close>닫기</button></div>`;
 }
 
+// 고쳐 쓴 문장에서 원문에 없는 말에 형광 밑줄 (서버가 이미 계산했으면 그것을, 아니면 여기서)
+const novelCache = new WeakMap();
+function markNovel(text, words) {
+  if (!words.length) return esc(text);
+  const re = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|'), 'g');
+  let out = '', last = 0;
+  for (const m of text.matchAll(re)) { out += esc(text.slice(last, m.index)) + `<mark class="novel">${esc(m[0])}</mark>`; last = m.index + m[0].length; }
+  return out + esc(text.slice(last));
+}
+
 function aiResult(entry, res) {
+  novel = (x) => {
+    if (!novelCache.has(x)) novelCache.set(x, Array.isArray(x.novel) ? x.novel : novelWords(entry.u.text, x.rewrite || ''));
+    return novelCache.get(x);
+  };
   const { u } = entry;
   const items = res.items.map((it, i) => {
     const p = locate(u.text, it.quote || '');
@@ -266,7 +286,7 @@ function aiResult(entry, res) {
       <b class="ai-n">${x.label}</b><span class="ai-kind">${esc(x.kind)}</span>
       ${x.quote ? `<q class="serif">${esc(x.quote)}</q>${x.found ? '' : '<small class="ai-miss">원문에서 이 구절을 찾지 못했습니다</small>'}` : ''}
       <p>${esc(x.why)}</p>
-      ${x.rewrite ? `<div class="ai-rewrite"><span>고쳐 쓰면</span><p class="serif">${esc(x.rewrite)}</p><button type="button" class="link" data-copy="${esc(x.rewrite)}">고친 문장 복사</button></div>` : ''}
+      ${x.rewrite ? `<div class="ai-rewrite"><span>고쳐 쓰면</span><p class="serif">${markNovel(x.rewrite, novel(x))}</p>${novel(x).length ? `<p class="ai-novel">원문에 없는 말: ${novel(x).map(esc).join(', ')}. 학생이 실제로 그랬는지 확인한 뒤 쓰세요.</p>` : ''}<button type="button" class="link" data-copy="${esc(x.rewrite)}">고친 문장 복사</button></div>` : ''}
       ${x.guide ? `<button type="button" class="link" data-guide="${esc(x.guide.title.replace(/^[^가-힣\w]+/, ''))}">근거: 기재요령 ‘${esc(x.guide.title)}’ 보기</button>` : ''}
     </li>`).join('');
   return `<div class="ai-head"><b>AI 첨삭</b><span>${esc(res.model || 'Gemini')}, ${via}, 참고용</span></div>

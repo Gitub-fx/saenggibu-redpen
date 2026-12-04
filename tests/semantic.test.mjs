@@ -1,5 +1,5 @@
 // AI 첨삭 시험 (네트워크 없이, Gemini 응답은 가짜로): node tests/semantic.test.mjs
-import { validateInput, unmaskedPersonal, locate, parseAnswer, buildRequest, callGemini, answerText, pickGuide, SemanticError } from '../js/semantic.js';
+import { validateInput, unmaskedPersonal, locate, parseAnswer, buildRequest, callGemini, answerText, pickGuide, SemanticError, novelWords } from '../js/semantic.js';
 import handler, { rateLimit } from '../api/semantic.js';
 import { markText, unitRow } from '../js/render.js';
 import { requestReview, endpoint, prepareText } from '../js/ai.js';
@@ -115,6 +115,15 @@ let blocked = null;
 for (let i = 0; i < 13; i++) blocked = rateLimit('9.9.9.9', 1_000_000 + i);
 t('10분에 12번 넘으면 막음', !!blocked);
 t('10분 지나면 다시 됨', rateLimit('9.9.9.9', 1_000_000 + 11 * 60 * 1000) === null);
+
+// 고쳐 쓴 문장에 원문에 없는 말 (12/4: 실제 응답에서 '결을 따라', '매끄럽게'를 덧붙인 사례)
+const wood = '교사의 빈번한 촉진을 통해 나무 재료를 사포로 다듬을 수 있음. 다듬은 재료를 순서에 맞게 조립함.';
+const nw = novelWords(wood, '(제작한 작품명을 넣어 주세요) 나무 재료의 결을 따라 사포로 표면을 매끄럽게 다듬고, 순서에 맞게 부속품을 조립하여 완성함.');
+t('덧붙인 말을 찾음', ['결을', '매끄럽게', '부속품을', '완성함'].every((w) => nw.includes(w)), nw);
+t('원문에 있는 말·빈자리 표시는 제외', !nw.some((w) => /나무|재료|사포|다듬|순서|조립|작품명|따라/.test(w)), nw);
+t('원문 사실만 쓴 문장은 없음', novelWords(wood, '나무 재료를 사포로 다듬고, 순서에 맞게 조립함.').length === 0);
+t('응답 해석에 덧붙인 말 포함', parseAnswer(JSON.stringify({ summary: '', items: [{ kind: '문장 다듬기', quote: '나무 재료', why: 'x', rewrite: '나무 재료를 매끄럽게 다듬음.' }] }), wood).items[0].novel.includes('매끄럽게'));
+t('지시문: 꾸밈말·세부·결과를 더하지 않음', /꾸밈말/.test(buildRequest({ text: wood, areaLabel: 'x' }).systemInstruction.parts[0].text));
 
 // 교정지: 연필 표시는 규칙 번호를 바꾸지 않음
 const rule = [{ start: 14, end: 16, match: '수업', 심각도: '확인', 항목: 'x', 메시지: 'm', 근거: '' }];

@@ -42,7 +42,8 @@ const norm = (s) => (s || '').replace(/\s/g, '');
  */
 export function analyzeDocument(doc, checker, opts = {}) {
   const { level = '고등학교', grade = 1, names = [], school = { names: [] } } = opts;
-  const useRecord = doc.markdown && /<table|\|\s*---/.test(doc.markdown);
+  const hasTables = !!doc.markdown && /<table|\|\s*---/.test(doc.markdown);
+  const useRecord = opts.mode ? opts.mode === 'record' && hasTables : hasTables;
   const source = useRecord ? doc.markdown : doc.text;
   const rawChunks = splitStudents(source);
   const hidden = {};
@@ -86,6 +87,11 @@ export function analyzeDocument(doc, checker, opts = {}) {
     }
     return { label, no, units };
   });
+
+  // 표가 있어도 나이스 학생부 표가 아니면(학교 계획서 등) 칸을 하나도 못 찾는다 → 영역 제목 방식으로 다시
+  if (useRecord && !opts.mode && students.every((st) => st.units.length === 0)) {
+    return analyzeDocument(doc, checker, { ...opts, mode: 'sections' });
+  }
 
   // 학생 사이: 같은 과목 세특·행특이 같거나 거의 같은지 (칸 전체) + 어느 문장이 같은지 (문장 단위)
   if (students.length > 1) {

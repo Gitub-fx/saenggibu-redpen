@@ -76,7 +76,7 @@ const SYSTEM = `당신은 한국 초·중·고 학교생활기록부를 점검�
 - '●'는 개인정보를 가린 표시이니 지적하지 않는다.
 - 금지어·날짜·특수문자·글자수는 다른 검사기가 보므로 지적하지 않는다.
 - 기재요령 발췌에 없는 규정을 지어내지 않는다. 근거가 발췌에 없으면 '기재요령'은 빈칸으로 둔다.
-- '고쳐쓰기'는 원문에 있는 사실만으로 다시 쓴다. 없는 활동·성과를 지어내지 않으며, 명사형 종결(~함, ~임)로 쓴다. 학생이 무엇을 했는지 원문에 없어서 고쳐 쓸 수 없으면 "(관찰한 구체적 행동을 넣어 주세요)"처럼 빈자리를 표시한다.
+- '고쳐쓰기'는 원문에 있는 사실만으로 다시 쓴다. 없는 활동·성과를 지어내지 않으며, 명사형 종결(~함, ~임)로 쓴다. 원문에 없는 꾸밈말(예: 매끄럽게, 꼼꼼히), 재료·도구·작품의 세부(예: 나무의 결, 부속품), 결과(예: 완성함, 향상됨)도 더하지 않는다. 문장 순서를 바꾸거나 군더더기를 덜어 내는 것은 괜찮다. 학생이 무엇을 했는지 원문에 없어서 고쳐 쓸 수 없으면 "(관찰한 구체적 행동을 넣어 주세요)"처럼 빈자리를 표시한다.
 - 문제가 없으면 '지적'을 빈 배열로 두고 총평에 잘 된 점을 한 문장으로 쓴다.
 - 지적은 중요한 것부터 많아야 5개.`;
 
@@ -158,9 +158,32 @@ export function parseAnswer(raw, text, guide = []) {
       why: String(it.why || '').trim(),
       guide: ref ? { id: ref.id, title: ref.title } : null,
       rewrite: String(it.rewrite || '').trim(),
+      novel: novelWords(text, String(it.rewrite || '')),
     };
   }).filter((it) => it.why);
   return { summary: String(data.summary || '').trim(), items };
+}
+
+// 고쳐 쓴 문장에 원문에 없는 말이 들어갔는지 (AI가 사실을 덧붙이는 것을 잡으려고)
+const ENDINGS = ['하였으며', '하였는데', '하였고', '하였음', '했으며', '하면서', '하여', '하고', '하며', '하는', '하게', '하기', '하다', '하였', '으로써', '으로', '에서', '에게', '까지', '부터', '처럼', '보다', '이며', '이고', '에는', '와의', '과의', '함', '임', '음', '을', '를', '이', '가', '은', '는', '에', '의', '도', '로', '과', '와', '고', '며', '게', '히', '한', '할', '된', '됨', '적', '인', '들'];
+// 뜻을 더하지 않는 말(문장을 잇거나 다듬을 때 흔히 쓰는 말)은 새로 들어가도 표시하지 않음
+const GLUE = new Set(['바탕', '통해', '통하', '과정', '모습', '태도', '보임', '있음', '위해', '대한', '관련', '함께', '또한', '스스로', '그리고', '이를', '이후', '자신', '학생', '활동', '수행', '참여', '부분', '내용', '방법', '경우', '때', '수', '것', '등', '및', '더', '잘', '따라', '맞게']);
+const stemOf = (w) => {
+  for (const e of ENDINGS) if (w.length > e.length && w.endsWith(e)) return w.slice(0, -e.length);
+  return w;
+};
+
+/** @returns {string[]} 고쳐 쓴 문장에서 원문에 없는 말 (빈자리 표시 '(…)'는 빼고) */
+export function novelWords(original, rewrite) {
+  const src = String(original).replace(/\s+/g, '');
+  const out = [];
+  for (const w of String(rewrite).replace(/\([^)]*\)/g, ' ').match(/[가-힣]+/g) || []) {
+    const stem = stemOf(w);
+    if (GLUE.has(w) || GLUE.has(stem) || src.includes(w) || src.includes(stem)) continue;
+    if (stem.length >= 3 && src.includes(stem.slice(0, 2))) continue; // 다듬어 ↔ 다듬을
+    if (!out.includes(w)) out.push(w);
+  }
+  return out;
 }
 
 /** generateContent 응답에서 글 부분만 */

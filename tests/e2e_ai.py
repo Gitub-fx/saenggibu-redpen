@@ -19,7 +19,7 @@ async def main(shot):
             # 원문 첫 문장을 인용해 돌려준다
             first = text.split('.')[0][:30]
             fake = dict(FAKE, items=[
-                {"kind": "개별성 부족", "quote": first, "why": "어느 학생에게나 쓸 수 있는 문장입니다. 이 학생이 맡은 역할과 행동을 적어 주세요.", "guide": {"id": "G1", "title": body['guide'][0]['title'] if body['guide'] else ''} if body['guide'] else None, "rewrite": "(관찰한 구체적 행동을 넣어 주세요)"},
+                {"kind": "개별성 부족", "quote": first, "why": "어느 학생에게나 쓸 수 있는 문장입니다. 이 학생이 맡은 역할과 행동을 적어 주세요.", "guide": {"id": "G1", "title": body['guide'][0]['title'] if body['guide'] else ''} if body['guide'] else None, "rewrite": "(관찰한 구체적 행동을 넣어 주세요) " + first + " 꼼꼼하게 마무리함."},
                 {"kind": "근거 없는 평가", "quote": "지어낸 구절", "why": "관찰 근거 없이 평가만 있습니다.", "guide": None, "rewrite": ""},
             ])
             await route.fulfill(status=200, content_type='application/json', body=json.dumps(fake, ensure_ascii=False), headers={'Access-Control-Allow-Origin': '*'})
