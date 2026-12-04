@@ -26,11 +26,12 @@ function forget(panel) { for (const [k, v] of kept) if (v.panel === panel) kept.
 
 async function load() {
   try {
-    const [rules, orgs] = await Promise.all([
+    const [rules, orgs, cross] = await Promise.all([
       fetch('./data/rules.json').then((r) => r.json()),
       fetch('./data/allowed_orgs.json').then((r) => r.json()),
+      fetch('./data/cross_curricular.json').then((r) => r.json()).catch(() => null), // 없어도 다른 점검은 함
     ]);
-    checker = createChecker(rules, orgs);
+    checker = createChecker(rules, orgs, cross);
     fillAreas();
   } catch (e) {
     const v = errorView({ title: '점검 규칙을 불러오지 못했습니다', detail: '인터넷 연결이 끊겼거나 사이트에 잠시 문제가 있습니다. 규칙이 없으면 점검을 시작할 수 없습니다.', tips: ['연결을 확인한 뒤 새로고침해 주세요.'], actions: ['reload'] });
@@ -151,7 +152,13 @@ function renderResult(r) {
   }));
 }
 
-$('file').addEventListener('change', (e) => { if (e.target.files[0]) checkFile(e.target.files[0]); });
+// 같은 파일을 다시 골라도 점검하도록 고른 뒤 비워 둠
+$('file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) checkFile(f); });
+// 학교급·학년·가릴 이름을 바꾸면 방금 넣은 파일을 그 기준으로 다시 점검
+let recheckTimer;
+const recheck = () => { clearTimeout(recheckTimer); recheckTimer = setTimeout(() => { if (lastFile && fileOut.querySelector('.result-head')) checkFile(lastFile); }, 300); };
+['fileGrade', 'names'].forEach((id) => $(id).addEventListener('change', recheck));
+$('fileLevel').addEventListener('change', recheck);
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));

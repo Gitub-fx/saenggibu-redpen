@@ -12,6 +12,7 @@
 - `PROMPTS.md` AI에게 한 요청 기록
 - `CHECKLIST.md` 고친 항목 정리
 - 화면 상태 시험: `python3 tests/e2e_states.py` (휴대폰, 빈 화면, 오류·연결 끊김)
+- 범교과·학교 창체 계획 대조(초등): `data/cross_curricular.json` (`python3 tools/build_cross.py <파싱자료>`)
 - 제출 전 확인: `python3 tools/check_submission.py` (커밋한 날, CHECKLIST, 영상 길이, 공개 여부)
 
 ## 점검 엔진

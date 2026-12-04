@@ -1,6 +1,7 @@
 // 생기부 빨간펜 점검 엔진
 // 브라우저와 Node 양쪽에서 쓰는 순수 함수 모음. 규칙은 data/rules.json, 허용 기관은 data/allowed_orgs.json.
 // 입력 문장은 이 함수 안에서만 다루며 어디로도 보내지 않는다.
+import { crossCheck } from './cross.js';
 
 export const SEVERITY_ORDER = { 금지: 0, 형식: 1, 확인: 2 };
 
@@ -108,7 +109,8 @@ function isAllowedOrg(name, allowSet) {
  * @param {object} rules data/rules.json
  * @param {object} orgs data/allowed_orgs.json
  */
-export function createChecker(rules, orgs) {
+/** @param cross 범교과·학교 창체 계획 이름(data/cross_curricular.json, 없으면 이 점검은 건너뜀) */
+export function createChecker(rules, orgs, cross = null) {
   const allowOrgs = buildOrgAllow(orgs);
   const allowEnglish = new Set(rules.영문.허용.map((w) => w.toLowerCase()));
 
@@ -236,6 +238,9 @@ export function createChecker(rules, orgs) {
         }
       }
     }
+
+    // 7-1) 창체에 쓴 교육·훈련 이름을 범교과 학습주제·학교 창체 계획과 대조
+    if (cross) crossCheck(text, { area, level }, cross).forEach(add);
 
     // 8) 글자수
     const bytes = neisBytes(text);
