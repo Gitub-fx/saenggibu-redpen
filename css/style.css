@@ -155,7 +155,7 @@ sup.ref { color: var(--red); font-family: var(--sans); font-weight: 700; font-si
 .proof-notes:empty { display: none; }
 .proof-notes li { padding: 4px 0 8px; }
 .proof-notes li + li { border-top: 1px dotted #e3e6ea; }
-.proof-notes .num { display: inline-block; min-width: 1.4em; color: var(--red); font-weight: 700; }
+.proof-notes .num { display: inline-block; min-width: 1.4em; margin-right: .3em; color: var(--red); font-weight: 700; }
 .proof-notes .num.all { font-weight: 600; font-size: .72rem; border: 1px solid var(--red); padding: 0 3px; margin-right: 4px; }
 .proof-notes .note-hand { font-size: 1.25rem; }
 .proof-notes q { display: block; color: var(--ink-soft); font-family: var(--serif); quotes: "“" "”"; margin: 2px 0; }

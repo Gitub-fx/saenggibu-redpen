@@ -5,7 +5,7 @@
 | 영상 | 길이 | 코드 | 결과 |
 |---|---|---|---|
 | 트레일러 | 48초 | `src/Trailer.tsx` | `out/trailer.mp4` |
-| 만든 과정 소개 | 2~3분 | `src/Process.tsx` (12/6) | `out/process.mp4` |
+| 만든 과정 소개 | 2분 49초 | `src/Process.tsx` | `out/process.mp4` |
 
 - 앱과 같은 '교정지' 색·글꼴(`src/theme.ts`): 종이 흰색, 먹색, 교정 빨강, 형광 노랑 / Noto Serif KR, Pretendard, Nanum Pen Script
 - 교정 부호(취소선·물결 밑줄·형광펜)와 손글씨 메모는 `src/parts.tsx`
@@ -17,5 +17,6 @@ cd video
 npm install
 npx remotion studio            # 미리 보기
 npx remotion render src/index.ts Trailer out/trailer.mp4
+npx remotion render src/index.ts Process out/process.mp4
 ```
 `node_modules`는 커밋하지 않습니다(.gitignore).
