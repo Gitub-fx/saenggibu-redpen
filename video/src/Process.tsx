@@ -79,7 +79,7 @@ const Title: React.FC = () => (
       </Rise>
       <Rise at={s(1.6)} style={{ marginTop: 70, fontSize: 40, lineHeight: 1.6, color: C.inkSoft }}>
         AI가 처음 만들어 준 화면에서 멈추지 않고 3주 동안 고친 기록<br />
-        2026.11.19 ~ 12.06 · 커밋한 날 15일 · 고친 항목 33줄(CHECKLIST.md)
+        2026.11.19 ~ 12.06 · 커밋한 날 15일 · 고친 항목 32줄(CHECKLIST.md)
       </Rise>
     </div>
   </Desk>
@@ -172,7 +172,7 @@ const End: React.FC = () => (
     <div style={{ position: 'absolute', left: 160, top: 220 }}>
       <Rise at={0} style={{ fontFamily: F.hand, fontSize: 60, color: C.red }}>정리</Rise>
       {[
-        '고친 항목 33줄: 디자인 · 기능 · API(Gemini, 배포 사이트에서 작동)',
+        '고친 항목 32줄: 디자인 · 기능 · API(Gemini, 배포 사이트에서 작동)',
         '시험 200건 넘게: 규칙·표 읽기·개인정보 가리기·화면 상태',
         '실제 학생 파일은 분석에만, 저장소에는 가상 학생 자료만',
         '영상 두 편도 Remotion 코드로 (video/ 폴더)',
